@@ -1,0 +1,261 @@
+
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Post Office Smart Scanner</title>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 18px;
+  background: #eaf1fa;
+  font-family: Arial, sans-serif;
+}
+
+.container {
+  max-width: 550px;
+  margin: auto;
+  background: white;
+  padding: 22px;
+  border-radius: 18px;
+}
+
+h2 {
+  text-align: center;
+  color: #0753a5;
+}
+
+h3 {
+  color: #174b80;
+  margin-top: 24px;
+}
+
+label {
+  font-weight: bold;
+}
+
+input, textarea {
+  width: 100%;
+  padding: 13px;
+  margin-top: 10px;
+  border: 1px solid #aaa;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+textarea {
+  resize: vertical;
+}
+
+button {
+  width: 100%;
+  padding: 15px;
+  margin-top: 14px;
+  border: none;
+  border-radius: 9px;
+  background: #0753a5;
+  color: white;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+button:disabled {
+  opacity: 0.5;
+}
+
+#status {
+  text-align: center;
+  color: #0753a5;
+  font-weight: bold;
+  margin-top: 18px;
+}
+
+#preview {
+  width: 100%;
+  margin-top: 15px;
+  border-radius: 10px;
+  display: none;
+}
+
+.small {
+  color: #666;
+  font-size: 13px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>📦 Post Office Smart Scanner</h2>
+
+<h3>📷 Parcel Photo</h3>
+
+<input
+ type="file"
+ id="photo"
+ accept="image/*"
+ capture="environment"
+>
+
+<img id="preview" alt="Parcel preview">
+
+<button id="scanButton" onclick="scanParcel()">
+SCAN PARCEL
+</button>
+
+<p id="status">Select a parcel photo to start.</p>
+
+<h3>📤 FROM Address</h3>
+<textarea id="from" rows="4"
+placeholder="Sender address"></textarea>
+
+<h3>📥 TO Address</h3>
+<textarea id="to" rows="4"
+placeholder="Receiver address"></textarea>
+
+<h3>📍 PIN Code</h3>
+<input id="pin"
+type="text"
+inputmode="numeric"
+maxlength="6"
+placeholder="Enter 6 digit PIN">
+
+<h3>🔎 Complete OCR Text</h3>
+<p class="small">
+Text read from parcel photo. Check it carefully.
+</p>
+
+<textarea id="ocrResult" rows="8"
+placeholder="Scanned text will appear here"></textarea>
+
+<button onclick="copyData()">
+COPY ADDRESS DETAILS
+</button>
+
+</div>
+
+<script>
+
+const photo = document.getElementById("photo");
+const preview = document.getElementById("preview");
+const statusText = document.getElementById("status");
+const scanButton = document.getElementById("scanButton");
+
+photo.addEventListener("change", function() {
+
+  const file = this.files[0];
+
+  if (!file) return;
+
+  preview.src = URL.createObjectURL(file);
+  preview.style.display = "block";
+
+  statusText.innerText = "Photo selected. Ready to scan.";
+
+});
+
+async function scanParcel() {
+
+  const file = photo.files[0];
+
+  if (!file) {
+    statusText.innerText = "Please select parcel photo first.";
+    return;
+  }
+
+  if (typeof Tesseract === "undefined") {
+    statusText.innerText = "OCR library not loaded. Check internet.";
+    return;
+  }
+
+  scanButton.disabled = true;
+  statusText.innerText = "Starting OCR scanner...";
+
+  try {
+
+    const result = await Tesseract.recognize(
+      file,
+      "eng",
+      {
+        logger: function(message) {
+
+          if (message.status === "recognizing text") {
+            statusText.innerText =
+              "Reading photo: " +
+              Math.round(message.progress * 100) + "%";
+          }
+
+        }
+      }
+    );
+
+    const text = result.data.text.trim();
+
+    document.getElementById("ocrResult").value = text;
+
+    const pins = text.match(/\b\d{6}\b/g);
+
+    if (pins && pins.length > 0) {
+      document.getElementById("pin").value = pins[0];
+    }
+
+    statusText.innerText =
+      "Scan complete! Please verify the address.";
+
+  } catch (error) {
+
+    statusText.innerText =
+      "Scan failed. Please try again.";
+
+  }
+
+  scanButton.disabled = false;
+
+}
+
+function copyData() {
+
+  const data =
+    "FROM:\n" +
+    document.getElementById("from").value +
+    "\n\nTO:\n" +
+    document.getElementById("to").value +
+    "\n\nPIN CODE:\n" +
+    document.getElementById("pin").value +
+    "\n\nOCR TEXT:\n" +
+    document.getElementById("ocrResult").value;
+
+  if (navigator.clipboard && window.isSecureContext) {
+
+    navigator.clipboard.writeText(data)
+      .then(() => {
+        statusText.innerText = "Address details copied!";
+      })
+      .catch(() => {
+        statusText.innerText = "Copy failed. Please select and copy manually.";
+      });
+
+  } else {
+
+    statusText.innerText =
+      "Please select and copy the address manually.";
+
+  }
+
+}
+
+</script>
+
+</body>
+</html>
